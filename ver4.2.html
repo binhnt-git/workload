@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Accounting Task Tracker v4.2 - Quản Trị Nhân Sự Toàn Diện</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans">
+
+<div id="app" class="min-h-screen flex flex-col">
+    
+    <div v-if="!currentUser" class="flex-1 flex items-center justify-center p-6">
+        <div class="bg-white p-8 rounded-lg shadow-xl w-full max-w-md border border-gray-200">
+            
+            <div class="text-center mb-6">
+                <h2 class="text-2xl font-bold text-blue-600 uppercase tracking-wide">
+                    {{ isRegisterMode ? 'Đăng Ký Hệ Thống' : 'Đăng Nhập Hệ Thống' }}
+                </h2>
+                <p class="text-xs text-gray-500 mt-1">Hệ thống theo dõi tiến độ Phòng Kế Toán v4.2</p>
+            </div>
+
+            <form v-if="!isRegisterMode" @submit.prevent="handleLogin" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Email Đăng Nhập</label>
+                    <input type="email" v-model="loginForm.email" placeholder="example@gmail.com" required class="w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Mật khẩu</label>
+                    <input type="password" v-model="loginForm.password" placeholder="••••••••" required class="w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-md transition">
+                    Đăng nhập 🔑
+                </button>
+                
+                <div class="text-center mt-4 text-sm">
+                    <span class="text-gray-600">Tài khoản mới? </span>
+                    <button type="button" @click="isRegisterMode = true; authError = ''" class="text-blue-600 font-bold hover:underline">Đăng ký tài khoản</button>
+                </div>
+            </form>
+
+            <form v-else @submit.prevent="handleRegister" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Họ và Tên người dùng</label>
+                    <input type="text" v-model="registerForm.fullName" placeholder="Nguyễn Văn A" required class="w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Email Đăng Nhập</label>
+                    <input type="email" v-model="registerForm.email" placeholder="an.nguyen@gmail.com" required class="w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Mật khẩu bảo mật</label>
+                    <input type="password" v-model="registerForm.password" placeholder="Tối thiểu 6 ký tự" required minlength="6" class="w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Vai trò quyền hạn</label>
+                    <select v-model="registerForm.role" class="w-full px-4 py-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                        <option value="leader">Lãnh đạo phòng (Trưởng / Phó phòng)</option>
+                        <option value="accountant">Kế toán viên</option>
+                    </select>
+                </div>
+                <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 rounded-md transition">
+                    Xác nhận Đăng ký 🎉
+                </button>
+                
+                <div class="text-center mt-4 text-sm">
+                    <span class="text-gray-600">Đã có tài khoản? </span>
+                    <button type="button" @click="isRegisterMode = false; authError = ''" class="text-blue-600 font-bold hover:underline">Quay lại Đăng nhập</button>
+                </div>
+            </form>
+
+            <p v-if="authError" class="text-red-500 text-sm mt-3 text-center bg-red-50 p-2 rounded border border-red-200 font-medium">
+                ⚠️ {{ authError }}
+            </p>
+        </div>
+    </div>
+
+    <div v-else class="flex-1 flex flex-col md:flex-row">
+        
+        <div class="w-full md:w-64 bg-slate-900 text-white p-6 flex flex-col justify-between shadow-lg">
+            <div>
+                <div class="mb-8 text-center md:text-left">
+                    <h1 class="text-xl font-bold tracking-wider text-blue-400">TASK TRACKER</h1>
+                    <p class="text-xs text-gray-400 mt-1">Phòng Kế Toán Nội Bộ</p>
+                </div>
+                
+                <div class="bg-slate-800 p-3 rounded-lg mb-6 border border-slate-700">
+                    <p class="text-xs font-semibold text-gray-400 uppercase">Đang đăng nhập:</p>
+                    <p class="text-base font-bold text-white truncate mt-0.5">👤 {{ currentUser.fullName }}</p>
+                    <p class="text-xs text-gray-400 truncate">{{ currentUser.email }}</p>
+                    <span :class="currentUser.role === 'leader' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'" class="text-[10px] uppercase px-2 py-0.5 rounded font-bold inline-block mt-2">
+                        {{ currentUser.role === 'leader' ? '👑 Lãnh đạo phòng' : '💼 Kế toán viên' }}
+                    </span>
+                </div>
+
+                <nav class="space-y-1">
+                    <button @click="currentTab = 'tasks'" :class="currentTab === 'tasks' ? 'bg-blue-600 text-white font-semibold' : 'hover:bg-slate-800 text-gray-300'" class="w-full text-left py-2.5 px-3 rounded transition text-sm flex items-center gap-2">
+                        📋 Danh sách công việc
+                    </button>
+                    <button v-if="currentUser.role === 'leader'" @click="currentTab = 'reports'" :class="currentTab === 'reports' ? 'bg-blue-600 text-white font-semibold' : 'hover:bg-slate-800 text-gray-300'" class="w-full text-left py-2.5 px-3 rounded transition text-sm flex items-center gap-2">
+                        📊 Tổng hợp & Xuất báo cáo
+                    </button>
+                    <button v-if="currentUser.role === 'leader'" @click="currentTab = 'accounts'" :class="currentTab === 'accounts' ? 'bg-blue-600 text-white font-semibold' : 'hover:bg-slate-800 text-gray-300'" class="w-full text-left py-2.5 px-3 rounded transition text-sm flex items-center gap-2">
+                        👥 Danh sách nhân sự phòng
+                    </button>
+                </nav>
+            </div>
+
+            <button @click="handleLogout" class="mt-8 bg-slate-800 hover:bg-rose-900 border border-slate-700 hover:border-rose-700 text-gray-300 hover:text-white text-sm py-2 px-4 rounded w-full transition font-medium">
+                Đăng xuất hệ thống 🚪
+            </button>
+        </div>
+
+        <main class="flex-1 p-6 md:p-8 overflow-y-auto">
+            
+            <div v-if="currentTab === 'tasks'">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-800">Tiến Độ Công Việc</h2>
+                        <p class="text-sm text-gray-500">Quản lý luồng công việc, báo cáo tiến độ và nghiệm thu kết quả</p>
+                    </div>
+                    <button v-if="currentUser.role === 'leader'" @click="openLeaderTaskModal()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded text-sm transition shadow-md">
+                        + Giao việc mới
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-lg shadow border border-gray-200 overflow-x-auto">
+                    <table class="min-w-full table-auto">
+                        <thead class="bg-gray-50 border-b border-gray-200">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">STT</th>
+                                <th v-if="currentUser.role === 'leader'" class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">Kế toán phụ trách</th>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">Nội dung công việc</th>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">Phân loại</th>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">Thời gian giao</th>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">Thời gian xong</th>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">Khối lượng</th>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">Mức độ hoàn thành</th>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-500 uppercase">Báo cáo & File</th>
+                                <th class="px-4 py-3 text-center text-xs font-bold text-gray-500 uppercase">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 text-sm">
+                            <tr v-for="(task, index) in filteredTasks" :key="task.id" class="hover:bg-gray-50">
+                                <td class="px-4 py-3 text-gray-500 font-medium">{{ index + 1 }}</td>
+                                <td v-if="currentUser.role === 'leader'" class="px-4 py-3 font-bold text-blue-600">
+                                    {{ getUserNameByEmail(task.accountantEmail) }}
+                                </td>
+                                <td class="px-4 py-3 font-medium text-gray-900">{{ task.content }}</td>
+                                <td class="px-4 py-3">
+                                    <span :class="task.type === 'Thường xuyên' ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-purple-50 text-purple-700 border border-purple-200'" class="px-2 py-0.5 rounded text-xs font-semibold">
+                                        {{ task.type }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 text-gray-500 text-xs">{{ formatDate(task.assignedAt) }}</td>
+                                <td class="px-4 py-3 text-gray-500 text-xs">{{ task.completedAt ? formatDate(task.completedAt) : '-' }}</td>
+                                <td class="px-4 py-3">
+                                    <span v-if="task.workload" :class="getWorkloadClass(task.workload)" class="px-2 py-0.5 rounded text-xs font-bold">
+                                        {{ task.workload }}
+                                    </span>
+                                    <span v-else class="text-gray-400 italic text-xs">Chưa đánh giá</span>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <span v-if="task.completion" :class="getCompletionClass(task.completion)" class="px-2 py-0.5 rounded text-xs font-bold">
+                                        {{ task.completion }}
+                                    </span>
+                                    <span v-else class="text-gray-400 italic text-xs">Chưa phê duyệt</span>
+                                </td>
+                                <td class="px-4 py-3 text-xs">
+                                    <div v-if="task.reportText || task.reportFile">
+                                        <p v-if="task.reportText" class="text-gray-600 truncate max-w-[150px] italic">"{{ task.reportText }}"</p>
+                                        <a v-if="task.reportFile" :href="task.reportFile.data" :download="task.reportFile.name" class="text-emerald-600 font-bold hover:underline block mt-0.5">
+                                            📥 Tải: {{ task.reportFile.name }}
+                                        </a>
+                                    </div>
+                                    <span v-else class="text-gray-400 italic">Chưa nộp báo cáo</span>
+                                </td>
+                                <td class="px-4 py-3 text-center whitespace-nowrap">
+                                    <div v-if="currentUser.role === 'leader'">
+                                        <button @click="openLeaderTaskModal(task)" class="text-blue-600 hover:text-blue-900 font-bold mr-3">Phê duyệt / Sửa</button>
+                                        <button @click="deleteTask(task.id)" class="text-rose-600 hover:text-rose-900 font-bold">Xóa</button>
+                                    </div>
+                                    <div v-else>
+                                        <button @click="openAccountantReportModal(task)" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold py-1 px-3 rounded border border-emerald-200">
+                                            {{ (task.reportText || task.reportFile) ? 'Cập nhật Báo cáo 📝' : 'Nộp Báo cáo 📤' }}
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr v-if="filteredTasks.length === 0">
+                                <td colspan="10" class="px-4 py-12 text-center text-gray-400 italic">
+                                    Chưa có dữ liệu công việc nào hiển thị ở đây.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div v-if="currentTab === 'reports' && currentUser.role === 'leader'">
+                <h2 class="text-2xl font-bold text-gray-800 mb-2">Báo cáo Tổng hợp Toàn phòng</h2>
+                <p class="text-sm text-gray-500 mb-6">Trích xuất dữ liệu tiến độ tổng quát và thống kê hiệu suất chi tiết từng nhân sự</p>
+                
+                <div class="bg-white p-6 rounded-lg shadow border border-gray-200 mb-6 flex flex-wrap items-end gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">Chọn Tháng Xem Báo Cáo</label>
+                        <input type="month" v-model="reportMonth" class="px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <button @click="exportToCSV" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-6 rounded-md transition shadow">
+                        Xuất File Báo Cáo Tháng (.CSV) 📥
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-white p-6 rounded-lg shadow border-l-4 border-blue-500">
+                        <p class="text-xs text-gray-400 uppercase font-bold tracking-wider">Tổng số việc toàn phòng</p>
+                        <p class="text-3xl font-bold text-gray-800 mt-1">{{ reportStats.total }}</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow border-l-4 border-emerald-500">
+                        <p class="text-xs text-gray-400 uppercase font-bold tracking-wider">Số việc Đã Nghiệm Thu (Đạt / Tốt)</p>
+                        <p class="text-3xl font-bold text-emerald-600 mt-1">{{ reportStats.good }}</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow border-l-4 border-rose-500">
+                        <p class="text-xs text-gray-400 uppercase font-bold tracking-wider">Số việc Không Đạt</p>
+                        <p class="text-3xl font-bold text-rose-600 mt-1">{{ reportStats.fail }}</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg shadow border border-gray-200 p-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                        📊 Bảng Thống Kê Hiệu Suất Chi Tiết Từng Nhân Sự (Tháng {{ reportMonth }})
+                    </h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full table-auto border-collapse">
+                            <thead class="bg-slate-100 text-gray-700 text-xs uppercase font-bold">
+                                <tr class="border-b">
+                                    <th class="px-4 py-3 text-left">Họ và Tên</th>
+                                    <th class="px-4 py-3 text-center bg-blue-50 text-blue-800">Tổng việc giao</th>
+                                    <th class="px-4 py-3 text-center">Thường xuyên</th>
+                                    <th class="px-4 py-3 text-center">Đột xuất</th>
+                                    <th class="px-4 py-3 text-center bg-emerald-50 text-emerald-800">Đã Nghiệm Thu (Đạt/Tốt)</th>
+                                    <th class="px-4 py-3 text-center bg-amber-50 text-gray-800">Chi tiết kết quả đánh giá</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200 text-sm">
+                                <tr v-for="staff in personnelReportStats" :key="staff.email" class="hover:bg-gray-50">
+                                    <td class="px-4 py-3 font-bold text-gray-900">
+                                        {{ staff.fullName }}
+                                        <p class="text-[11px] font-normal text-gray-400">{{ staff.email }}</p>
+                                    </td>
+                                    <td class="px-4 py-3 text-center font-bold text-blue-600 bg-blue-50/40">{{ staff.total }}</td>
+                                    <td class="px-4 py-3 text-center text-teal-700 font-medium">{{ staff.regular }}</td>
+                                    <td class="px-4 py-3 text-center text-purple-700 font-medium">{{ staff.emergency }}</td>
+                                    <td class="px-4 py-3 text-center font-bold text-emerald-600 bg-emerald-50/40">
+                                        {{ staff.completed }} / {{ staff.total }}
+                                    </td>
+                                    <td class="px-4 py-3 text-center text-xs">
+                                        <div class="flex justify-center gap-2">
+                                            <span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">Tốt: {{ staff.tot }}</span>
+                                            <span class="bg-sky-100 text-sky-800 px-2 py-0.5 rounded font-bold">Đạt: {{ staff.dat }}</span>
+                                            <span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded font-bold">Không đạt: {{ staff.khongDat }}</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr v-if="personnelReportStats.length === 0">
+                                    <td colspan="6" class="px-4 py-6 text-center text-gray-400 italic">
+                                        Chưa tìm thấy nhân sự Kế toán viên nào đăng ký trong hệ thống.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="currentTab === 'accounts' && currentUser.role === 'leader'">
+                <h2 class="text-2xl font-bold text-gray-800 mb-2">Quản Lý Thành Viên Phòng Kế Toán</h2>
+                <p class="text-sm text-gray-500 mb-6">Quản trị danh sách nhân sự (Thêm, xóa tài khoản chuyển công tác)</p>
+                
+                <div class="bg-white rounded-lg shadow border border-gray-200 p-6 max-w-2xl">
+                    <h3 class="font-bold text-gray-700 mb-4 border-b pb-2">Danh sách thành viên hiện tại</h3>
+                    <div class="divide-y divide-gray-100">
+                        <div v-for="user in users" :key="user.email" class="py-3 flex justify-between items-center hover:bg-gray-50 px-2 rounded transition">
+                            <div>
+                                <p class="font-bold text-gray-900 text-base">👤 {{ user.fullName }}</p>
+                                <p class="text-xs text-gray-500">Email: {{ user.email }}</p>
+                                <span :class="user.role === 'leader' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'" class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded mt-1 inline-block">
+                                    {{ user.role === 'leader' ? 'Lãnh đạo phòng' : 'Kế toán viên' }}
+                                </span>
+                            </div>
+                            
+                            <div>
+                                <button v-if="user.email.toLowerCase() !== currentUser.email.toLowerCase()" @click="deleteUser(user.email)" class="bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 font-bold text-xs py-1.5 px-3 rounded transition">
+                                    Xóa Nhân Sự ❌
+                                </button>
+                                <span v-else class="text-xs text-gray-400 italic font-medium px-2 block">Tài khoản của bạn</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <div v-if="showLeaderModal" class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg shadow-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <h3 class="text-xl font-bold mb-4 border-b pb-2 text-gray-800">
+                {{ modalTask.id ? '👑 Phê Duyệt & Đánh Giá Kết Quả' : '📝 Giao Việc Cho Kế Toán' }}
+            </h3>
+            
+            <form @submit.prevent="saveLeaderTask" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Kế toán viên tiếp nhận</label>
+                    <select v-model="modalTask.accountantEmail" required class="w-full px-3 py-2 border rounded bg-white">
+                        <option v-if="accountantsOnly.length === 0" value="" disabled>-- Hãy đăng ký tài khoản kế toán trước --</option>
+                        <option v-for="acc in accountantsOnly" :value="acc.email">
+                            {{ acc.fullName }} ({{ acc.email }})
+                        </option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Nội dung công việc</label>
+                    <textarea v-model="modalTask.content" required rows="2" placeholder="Nhập yêu cầu..." class="w-full px-3 py-2 border rounded"></textarea>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">Loại công việc</label>
+                        <select v-model="modalTask.type" class="w-full px-3 py-2 border rounded bg-white">
+                            <option value="Thường xuyên">Thường xuyên</option>
+                            <option value="Đột xuất">Đột xuất</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">Thời gian giao việc</label>
+                        <input type="datetime-local" v-model="modalTask.assignedAt" required class="w-full px-3 py-2 border rounded">
+                    </div>
+                </div>
+
+                <div v-if="modalTask.id && (modalTask.reportText || modalTask.reportFile)" class="bg-yellow-50 p-3 rounded border border-yellow-200 text-xs space-y-1">
+                    <p class="font-bold text-yellow-800">📌 Giải trình từ Kế toán viên:</p>
+                    <p v-if="modalTask.reportText" class="text-gray-700 italic">"{{ modalTask.reportText }}"</p>
+                    <div v-if="modalTask.reportFile" class="pt-1">
+                        <a :href="modalTask.reportFile.data" :download="modalTask.reportFile.name" class="bg-emerald-600 text-white font-bold px-2 py-1 rounded inline-block hover:bg-emerald-700">
+                            📥 Tải file đính kèm: {{ modalTask.reportFile.name }}
+                        </a>
+                    </div>
+                </div>
+
+                <div class="border-t pt-3 bg-gray-50 -mx-6 px-6 py-4 space-y-3">
+                    <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Nghiệm thu kết quả (Độc quyền Lãnh đạo phòng)</p>
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">Thời gian hoàn thành thực tế</label>
+                        <input type="datetime-local" v-model="modalTask.completedAt" class="w-full px-3 py-2 border rounded bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">Khối lượng công việc</label>
+                        <select v-model="modalTask.workload" class="w-full px-3 py-2 border rounded bg-white">
+                            <option value="">-- Chưa đánh giá khối lượng --</option>
+                            <option value="Ít (0-30)">Ít (0-30)</option>
+                            <option value="Trung bình (31-70)">Trung bình (31-70)</option>
+                            <option value="Nhiều (71-100)">Nhiều (71-100)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">Mức độ hoàn thành / Xếp loại</label>
+                        <select v-model="modalTask.completion" class="w-full px-3 py-2 border rounded bg-white">
+                            <option value="">-- Chưa phê duyệt kết quả --</option>
+                            <option value="Không đạt (0-70)">Không đạt (0-70)</option>
+                            <option value="Đạt (71-90)">Đạt (71-90)</option>
+                            <option value="Tốt (91-100)">Tốt (91-100)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 border-t pt-2">
+                    <button type="button" @click="showLeaderModal = false" class="bg-gray-200 text-gray-800 font-bold py-1.5 px-4 rounded text-sm">Hủy</button>
+                    <button type="submit" class="bg-blue-600 text-white font-bold py-1.5 px-5 rounded text-sm shadow">Lưu kết quả phê duyệt</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div v-if="showAccountantModal" class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg shadow-2xl p-6 w-full max-w-md">
+            <h3 class="text-xl font-bold mb-2 border-b pb-2 text-gray-800">📤 Nộp Báo Cáo Tiến Độ</h3>
+            <p class="text-xs text-blue-600 font-medium mb-4">Công việc: {{ modalTask.content }}</p>
+            
+            <form @submit.prevent="saveAccountantReport" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Ghi chú / Nội dung giải trình tiến độ</label>
+                    <textarea v-model="modalTask.reportText" rows="3" placeholder="Nhập tóm tắt công việc đã làm..." class="w-full px-3 py-2 border rounded text-sm"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-1">Đính kèm tập tin báo cáo (Excel, PDF, Word...)</label>
+                    <input type="file" @change="handleFileChange" class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100">
+                    <p class="text-[10px] text-gray-400 mt-1 italic">* Khuyến nghị file dung lượng nhẹ &lt; 1.5MB</p>
+                    
+                    <div v-if="modalTask.reportFile" class="mt-2 text-xs bg-gray-50 p-2 rounded flex justify-between items-center border">
+                        <span class="text-gray-600 truncate max-w-[250px]">📎 Đang đính kèm: {{ modalTask.reportFile.name }}</span>
+                        <button type="button" @click="modalTask.reportFile = null" class="text-red-500 font-bold hover:underline">Xóa file</button>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 border-t pt-3">
+                    <button type="button" @click="showAccountantModal = false" class="bg-gray-200 text-gray-800 font-bold py-1.5 px-4 rounded text-sm">Hủy</button>
+                    <button type="submit" class="bg-emerald-600 text-white font-bold py-1.5 px-5 rounded text-sm shadow">Gửi báo cáo cho Lãnh đạo phòng</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</div>
+
+<script>
+const { createApp, ref, computed } = Vue;
+
+createApp({
+    setup() {
+        // Khởi tạo phiên bản cơ sở dữ liệu v4_2 mới nhất độc lập
+        const users = ref(JSON.parse(localStorage.getItem('att_users_v4_2')) || []);
+        const tasks = ref(JSON.parse(localStorage.getItem('att_tasks_v4_2')) || []);
+        const currentUser = ref(JSON.parse(sessionStorage.getItem('att_current_user_v4_2')) || null);
+        
+        const isRegisterMode = ref(false);
+        const loginForm = ref({ email: '', password: '' });
+        const registerForm = ref({ email: '', password: '', role: 'accountant', fullName: '' });
+        const authError = ref('');
+        
+        const currentTab = ref('tasks');
+        const reportMonth = ref('2026-06');
+
+        const showLeaderModal = ref(false);
+        const showAccountantModal = ref(false);
+        const modalTask = ref({});
+        const tempFileData = ref(null);
+
+        const syncData = () => {
+            localStorage.setItem('att_users_v4_2', JSON.stringify(users.value));
+            localStorage.setItem('att_tasks_v4_2', JSON.stringify(tasks.value));
+        };
+
+        const getUserNameByEmail = (email) => {
+            const user = users.value.find(u => u.email.toLowerCase() === email.toLowerCase());
+            return user ? user.fullName : email;
+        };
+
+        const handleRegister = () => {
+            const emailClean = registerForm.value.email.trim();
+            if (users.value.some(u => u.email.toLowerCase() === emailClean.toLowerCase())) {
+                authError.value = "Email này đã tồn tại trên hệ thống!";
+                return;
+            }
+
+            const newUser = {
+                email: emailClean,
+                password: registerForm.value.password.trim(),
+                role: registerForm.value.role,
+                fullName: registerForm.value.fullName.trim()
+            };
+
+            users.value.push(newUser);
+            syncData();
+
+            currentUser.value = newUser;
+            sessionStorage.setItem('att_current_user_v4_2', JSON.stringify(newUser));
+            
+            registerForm.value = { email: '', password: '', role: 'accountant', fullName: '' };
+            authError.value = '';
+            isRegisterMode = false;
+        };
+
+        const handleLogin = () => {
+            const emailClean = loginForm.value.email.trim().toLowerCase();
+            const passClean = loginForm.value.password.trim();
+            const user = users.value.find(u => u.email.toLowerCase() === emailClean && u.password === passClean);
+            
+            if (user) {
+                currentUser.value = user;
+                sessionStorage.setItem('att_current_user_v4_2', JSON.stringify(user));
+                authError.value = '';
+                loginForm.value = { email: '', password: '' };
+            } else {
+                authError.value = "Đăng nhập thất bại! Email hoặc mật khẩu không đúng.";
+            }
+        };
+
+        const handleLogout = () => {
+            currentUser.value = null;
+            sessionStorage.removeItem('att_current_user_v4_2');
+            currentTab.value = 'tasks';
+        };
+
+        // CHỨC NĂNG MỚI: Cho phép Lãnh đạo phòng xóa nhân sự luân chuyển công tác khỏi hệ thống
+        const deleteUser = (email) => {
+            const userToDelete = users.value.find(u => u.email.toLowerCase() === email.toLowerCase());
+            if (!userToDelete) return;
+
+            const roleText = userToDelete.role === 'leader' ? 'Lãnh đạo phòng' : 'Kế toán viên';
+            
+            if (confirm(`Bạn có chắc chắn muốn xóa tài khoản ${roleText}: "${userToDelete.fullName}" (${email}) khỏi phòng không?\nHành động này không thể hoàn tác.`)) {
+                // Thực hiện xóa user
+                users.value = users.value.filter(u => u.email.toLowerCase() !== email.toLowerCase());
+                // Đồng thời dọn dẹp hoặc giữ lại công việc tùy thuộc nhu cầu, ở đây giữ lại lịch sử công việc cũ nhưng hiển thị dạng text
+                syncData();
+                alert("Đã xóa nhân sự thành công.");
+            }
+        };
+
+        const accountantsOnly = computed(() => users.value.filter(u => u.role === 'accountant'));
+
+        const filteredTasks = computed(() => {
+            if (!currentUser.value) return [];
+            if (currentUser.value.role === 'leader') return tasks.value;
+            return tasks.value.filter(t => t.accountantEmail.toLowerCase() === currentUser.value.email.toLowerCase());
+        });
+
+        const personnelReportStats = computed(() => {
+            return accountantsOnly.value.map(acc => {
+                const staffTasks = tasks.value.filter(t => 
+                    t.accountantEmail.toLowerCase() === acc.email.toLowerCase() &&
+                    t.assignedAt.startsWith(reportMonth.value)
+                );
+
+                const total = staffTasks.length;
+                const regular = staffTasks.filter(t => t.type === 'Thường xuyên').length;
+                const emergency = staffTasks.filter(t => t.type === 'Đột xuất').length;
+
+                const tot = staffTasks.filter(t => t.completion && t.completion.includes('Tốt')).length;
+                const dat = staffTasks.filter(t => t.completion && t.completion.includes('Đạt') && !t.completion.includes('Không')).length;
+                const khongDat = staffTasks.filter(t => t.completion && t.completion.includes('Không đạt')).length;
+
+                const completed = tot + dat;
+
+                return {
+                    fullName: acc.fullName,
+                    email: acc.email,
+                    total, regular, emergency, completed, tot, dat, khongDat
+                };
+            });
+        });
+
+        const openLeaderTaskModal = (task = null) => {
+            if (task) {
+                modalTask.value = { ...task };
+            } else {
+                modalTask.value = {
+                    id: null, accountantEmail: accountantsOnly.value[0]?.email || '',
+                    content: '', type: 'Thường xuyên',
+                    assignedAt: new Date().toISOString().substring(0, 16),
+                    completedAt: '', workload: '', completion: '',
+                    reportText: '', reportFile: null
+                };
+            }
+            showLeaderModal.value = true;
+        };
+
+        const saveLeaderTask = () => {
+            if (!modalTask.value.accountantEmail) {
+                alert("Hệ thống chưa có nhân sự Kế toán nào để giao việc!");
+                return;
+            }
+            if (modalTask.value.id) {
+                const idx = tasks.value.findIndex(t => t.id === modalTask.value.id);
+                if (idx !== -1) tasks.value[idx] = modalTask.value;
+            } else {
+                modalTask.value.id = Date.now();
+                tasks.value.push(modalTask.value);
+            }
+            syncData();
+            showLeaderModal.value = false;
+        };
+
+        const deleteTask = (id) => {
+            if (confirm("Bạn có chắc chắn muốn xóa công việc này không?")) {
+                tasks.value = tasks.value.filter(t => t.id !== id);
+                syncData();
+            }
+        };
+
+        const openAccountantReportModal = (task) => {
+            modalTask.value = { ...task };
+            tempFileData.value = null;
+            showAccountantModal.value = true;
+        };
+
+        const handleFileChange = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (file.size > 1.5 * 1024 * 1024) {
+                alert("File quá nặng! Vui lòng nộp file dưới 1.5MB để tránh làm lỗi bộ nhớ trình duyệt.");
+                e.target.value = "";
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                tempFileData.value = {
+                    name: file.name,
+                    type: file.type,
+                    data: event.target.result
+                };
+            };
+            reader.readAsDataURL(file);
+        };
+
+        const saveAccountantReport = () => {
+            const idx = tasks.value.findIndex(t => t.id === modalTask.value.id);
+            if (idx !== -1) {
+                if (tempFileData.value) {
+                    modalTask.value.reportFile = tempFileData.value;
+                }
+                tasks.value[idx] = modalTask.value;
+                syncData();
+                showAccountantModal.value = false;
+                alert("Gửi báo cáo cho Lãnh đạo phòng thành công!");
+            }
+        };
+
+        const reportStats = computed(() => {
+            const filtered = tasks.value.filter(t => t.assignedAt.startsWith(reportMonth.value));
+            const total = filtered.length;
+            const good = filtered.filter(t => t.completion && (t.completion.includes('Đạt') || t.completion.includes('Tốt'))).length;
+            const fail = filtered.filter(t => t.completion && t.completion.includes('Không đạt')).length;
+            return { total, good, fail, list: filtered };
+        });
+
+        const exportToCSV = () => {
+            const listData = reportStats.value.list;
+            if (listData.length === 0) {
+                alert(`Không tìm thấy công việc nào trong tháng ${reportMonth.value}.`);
+                return;
+            }
+
+            let csvContent = "\uFEFF"; 
+            csvContent += "STT,Kế toán phụ trách,Nội dung công việc,Loại công việc,Thời gian giao việc,Thời gian hoàn thành,Khối lượng đánh giá,Mức độ kết quả,Ghi chú báo cáo nhân viên\n";
+
+            listData.forEach((t, i) => {
+                const nameText = getUserNameByEmail(t.accountantEmail);
+                const cleanContent = t.content.replace(/"/g, '""');
+                const cleanReport = t.reportText ? t.reportText.replace(/"/g, '""') : '-';
+                csvContent += `${i + 1},"${nameText}","${cleanContent}","${t.type}","${t.assignedAt}","${t.completedAt || '-'}","${t.workload || '-'}","${t.completion || '-'}","${cleanReport}"\n`;
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute("download", `Bao_cao_tong_hop_${reportMonth.value}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        };
+
+        const formatDate = (dateStr) => {
+            if (!dateStr) return '';
+            const d = new Date(dateStr);
+            return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        };
+
+        const getWorkloadClass = (val) => {
+            if (val.includes('Ít')) return 'bg-slate-100 text-slate-700';
+            if (val.includes('Trung bình')) return 'bg-amber-100 text-amber-700';
+            return 'bg-rose-100 text-rose-700';
+        };
+
+        const getCompletionClass = (val) => {
+            if (val.includes('Không đạt')) return 'bg-rose-100 text-rose-800';
+            if (val.includes('Đạt')) return 'bg-sky-100 text-sky-800';
+            return 'bg-emerald-100 text-emerald-800';
+        };
+
+        return {
+            users, tasks, currentUser, isRegisterMode, loginForm, registerForm, authError, currentTab, reportMonth,
+            showLeaderModal, showAccountantModal, modalTask, accountantsOnly, filteredTasks, getUserNameByEmail,
+            personnelReportStats, deleteUser, handleRegister, handleLogin, handleLogout, openLeaderTaskModal, saveLeaderTask, deleteTask,
+            openAccountantReportModal, handleFileChange, saveAccountantReport, reportStats, exportToCSV,
+            formatDate, getWorkloadClass, getCompletionClass
+        };
+    }
+}).mount('#app');
+</script>
+</body>
+</html>
